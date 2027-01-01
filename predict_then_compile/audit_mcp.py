@@ -85,13 +85,48 @@ def _strip_jsonc_comments(text: str) -> str:
     return "".join(out)
 
 
+def _strip_jsonc_trailing_commas(text: str) -> str:
+    """Remove trailing commas before `}` or `]` outside JSON string literals."""
+    out: list[str] = []
+    in_string = False
+    escaped = False
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if in_string:
+            out.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            i += 1
+            continue
+        if char == '"':
+            in_string = True
+            out.append(char)
+            i += 1
+            continue
+        if char == ",":
+            j = i + 1
+            while j < len(text) and text[j] in " \t\r\n":
+                j += 1
+            if j < len(text) and text[j] in "}]":
+                i += 1
+                continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def _load_jsonc(text: str) -> Any:
     """Load strict JSON first, then retry after removing JSONC-only syntax."""
     try:
         return json.loads(text)
     except json.JSONDecodeError:
         without_comments = _strip_jsonc_comments(text)
-        without_trailing_commas = re.sub(r",(\s*[}\]])", r"\1", without_comments)
+        without_trailing_commas = _strip_jsonc_trailing_commas(without_comments)
         return json.loads(without_trailing_commas)
 
 

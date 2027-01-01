@@ -502,6 +502,26 @@ def test_jsonc_comments_and_trailing_commas(tmp_path, capsys):
     assert row["notes"] == []
 
 
+def test_jsonc_preserves_comma_brace_inside_strings(tmp_path, capsys):
+    path = tmp_path / "mcp.json"
+    path.write_text(
+        """{
+          // trailing comma below, plus ", }" inside a string literal
+          "servers": {
+            "local": {
+              "command": "node",
+              "args": ["server.js", "note, }", "item, ]"],
+            },
+          },
+        }""",
+        encoding="utf-8",
+    )
+
+    assert audit_main([str(path), "--json"]) == 0
+    row = rows_by_server(capsys.readouterr().out)["local"]
+    assert row["intervention"] == "Proceed"
+
+
 def test_multiple_configs(sample, tmp_path, capsys):
     other = tmp_path / "claude_desktop_config.json"
     other.write_text(json.dumps({"mcpServers": {"extra": {"command": "uvx", "args": ["x==1"]}}}), encoding="utf-8")
